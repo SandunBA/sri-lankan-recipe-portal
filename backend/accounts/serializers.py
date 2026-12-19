@@ -40,3 +40,67 @@ class RegisterSerializer(serializers.ModelSerializer):
         validated_data.pop('confirm_password')
         password = validated_data.pop('password')
         return User.objects.create_user(password=password, **validated_data)
+
+    class LoginSerializer(serializers.Serializer):
+    """Authenticates a user using either username or email and password."""
+
+    username = serializers.CharField(help_text='Username or email address')
+    password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        identifier = attrs.get('username', '').strip()
+        password = attrs.get('password', '')
+
+        # Allow login with email by resolving to the matching username via ORM
+        login_username = identifier
+        if '@' in identifier:
+            matched_user = User.objects.filter(email__iexact=identifier).first()
+            if matched_user:
+                login_username = matched_user.username
+
+        user = authenticate(username=login_username, password=password)
+        if not user:
+            raise serializers.ValidationError('Invalid username/email or password.')
+        if not user.is_active:
+            raise serializers.ValidationError('This user account is disabled.')
+
+        attrs['user'] = user
+        return attrs
+
+
+class UserProfileUpdateSerializer(serializers.ModelSerializer):
+    """Allows an authenticated user to update their name and email."""
+
+    email = serializers.EmailField(required=True)
+
+    class Meta:
+        model = User
+        fields = ('first_name', 'last_name', 'email')
+
+    def validate_email(self, value):
+        cleaned_email = value.strip().lower()
+        qs = User.objects.filter(email__iexact=cleaned_email)
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError('This email is already in use by another account.')
+        return cleaned_email
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    """Validates old password and sets a new validated password."""
+
+    old_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, validators=[validate_password])
+    confirm_password = serializers.CharField(write_only=True)
+
+    def validate_old_password(self, value):
+        user = self.context['request'].user
+        if not user.check_password(value):
+            raise serializers.ValidationError('Current password is incorrect.')
+        return value
+
+    def validate(self, attrs):
+        if attrs['new_password'] != attrs['confirm_password']:
+            raise serializers.ValidationError({'confirm_password': 'New passwords do not match.'})
+        return attrs
