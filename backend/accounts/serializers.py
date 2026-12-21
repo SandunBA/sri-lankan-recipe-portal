@@ -40,8 +40,8 @@ class RegisterSerializer(serializers.ModelSerializer):
         validated_data.pop('confirm_password')
         password = validated_data.pop('password')
         return User.objects.create_user(password=password, **validated_data)
-
-    class LoginSerializer(serializers.Serializer):
+    
+class LoginSerializer(serializers.Serializer):
     """Authenticates a user using either username or email and password."""
 
     username = serializers.CharField(help_text='Username or email address')
