@@ -1,7 +1,12 @@
+import { useLanguage } from '../context/LanguageContext.jsx';
+
 export default function Footer() {
+  const { t } = useLanguage();
   return (
     <footer className="footer">
-      Sri Lankan Recipe Portal &copy; {new Date().getFullYear()} — Group Assessment Project
+      <p>
+        {t('footerText')} &copy; {new Date().getFullYear()}
+      </p>
     </footer>
   );
 }
