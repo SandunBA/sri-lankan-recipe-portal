@@ -22,6 +22,18 @@ export default function App() {
           <Route path="/manage" element={<ManageRecipesPage />} />
           <Route path="/auth" element={<AuthProfilePage />} />
           <Route path="/profile" element={<AuthProfilePage />} />
+          <Route
+            path="/about"
+            element={
+              <section className="card">
+                <h1>About Sri Lankan Recipe Portal</h1>
+                <p style={{ marginTop: '0.6rem' }}>
+                  A community-driven culinary platform built with Python Django and React to share,
+                  discover, and preserve authentic Sri Lankan recipes.
+                </p>
+              </section>
+            }
+          />
         </Routes>
       </main>
       <Footer />
