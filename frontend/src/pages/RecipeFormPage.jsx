@@ -1,3 +1,7 @@
+import { useParams } from 'react-router-dom';
+
 export default function RecipeFormPage() {
-  return null;
+  const { id } = useParams();
+
+ 
 }
