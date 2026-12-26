@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 import api from "../services/api.js";
+import "./CategoriesPage.css";
 
 const ING_EMOJI = {
     coconut: "🥥", rice: "🍚", chicken: "🍗", fish: "🐟", onion: "🧅",
@@ -50,15 +52,21 @@ function IngredientIcon({ name }) {
 function RecipeCard({ r }) {
     const category = r.category_name || r.category?.name || "";
     const author = r.author_name || r.author?.username || (typeof r.author === "string" ? r.author : "");
+    const [imgFailed, setImgFailed] = useState(false);
+    useEffect(() => setImgFailed(false), [r.image]);
     return (
         <Link to={`/recipes/${r.id}`} className="recipe-card">
             <div className="recipe-img">
-                {r.image ? <img src={r.image} alt={r.title} /> : <span>🍛</span>}
+                {r.image && !imgFailed ? (
+                    <img src={r.image} alt={r.title} onError={() => setImgFailed(true)} />
+                ) : (
+                    <span>🍛</span>
+                )}
                 {category && <em className="badge">{category}</em>}
             </div>
             <h3>{r.title}</h3>
             <p className="meta">
-                <b>★ {r.rating ?? r.average_rating ?? "4.8"}</b> · {r.prep_time_minutes ?? "-"}m
+                <b>★ {r.rating ?? r.average_rating ?? r.avg_rating ?? "4.8"}</b> · {r.prep_time_minutes ?? "-"}m
                 {r.spice_level ? ` · ${r.spice_level}` : ""}
             </p>
             {author && <small>By {author}</small>}
@@ -66,15 +74,22 @@ function RecipeCard({ r }) {
     );
 }
 
-function AddModal({ type, onClose, onSaved }) {
+function AddModal({ type, isAuthenticated, onClose, onSaved }) {
     const isCat = type === "category";
     const [name, setName] = useState("");
     const [extra, setExtra] = useState(""); // description or default unit
-    const [error, setError] = useState("");
+    const [error, setError] = useState(isAuthenticated ? "" : "Please log in first.");
     const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        if (!isAuthenticated) {
+            setError("Please log in first.");
+        }
+    }, [isAuthenticated]);
 
     const submit = async (e) => {
         e.preventDefault();
+        if (!isAuthenticated) return setError("Please log in first.");
         if (!name.trim()) return setError("Name is required.");
         setLoading(true);
         setError("");
@@ -114,6 +129,8 @@ function AddModal({ type, onClose, onSaved }) {
 }
 
 export default function CategoriesPage() {
+    const auth = useAuth();
+    const isAuthenticated = Boolean(auth?.isAuthenticated);
     const [categories, setCategories] = useState([]);
     const [ingredients, setIngredients] = useState([]);
     const [recipes, setRecipes] = useState([]);
@@ -164,7 +181,6 @@ export default function CategoriesPage() {
 
     return (
         <div className="categories-page">
-            <style>{css}</style>
             <header className="cat-hero">
                 <div>
                     <h1><span>Explore</span> Categories</h1>
@@ -215,96 +231,14 @@ export default function CategoriesPage() {
                 </div>
             </main>
 
-            {modal && <AddModal type={modal} onClose={() => setModal(null)} onSaved={saved} />}
+            {modal && (
+                <AddModal
+                    type={modal}
+                    isAuthenticated={isAuthenticated}
+                    onClose={() => setModal(null)}
+                    onSaved={saved}
+                />
+            )}
         </div>
     );
 }
-
-const css = `
-.categories-page { background: linear-gradient(#fdf3e7, #fbe7d0); min-height: 100vh; color: #2b1d12; }
-
-/* Hero */
-.cat-hero {
-  display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
-  padding: 64px 40px; color: #fff;
-  background:
-    linear-gradient(90deg, rgba(30,18,8,.65), rgba(30,18,8,.25)),
-    url("/images/hero.jpg") center / cover,
-    #6b3d1c;
-}
-.cat-hero h1 { margin: 0 0 8px; font-size: 2.6rem; color: #fff; }
-.cat-hero h1 span { color: #f6c445; }
-.cat-hero p { margin: 0; font-size: 1.1rem; }
-
-.cat-content { max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; }
-.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 20px 0; }
-.row.between { justify-content: space-between; margin-top: 40px; }
-.cat-content h2 { margin: 0; font-size: 1.5rem; }
-.cat-error { color: #c62828; margin: 0; }
-
-/* Pills & buttons */
-.pill {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 10px 22px; border-radius: 999px; cursor: pointer; font-size: .95rem;
-  border: 1px solid #ecd9c2; background: #f8ebdb; color: #2b1d12;
-}
-.cat-pill-img {
-  width: 26px; height: 26px; border-radius: 50%; object-fit: contain;
-  background: #fff; padding: 2px; flex-shrink: 0;
-}
-.pill.active { background: #d9701c; border-color: #d9701c; color: #fff; }
-.pill:disabled { opacity: .6; cursor: wait; }
-.cat-hero .pill, .row .pill.active { border-radius: 10px; }
-.categories-page input {
-  padding: 10px 14px; border: 1px solid #ecd9c2; border-radius: 10px;
-  background: #fff; color: #2b1d12; min-width: 220px;
-}
-
-/* Recipe cards */
-.recipe-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
-.recipe-card {
-  background: #fff; border-radius: 14px; overflow: hidden; padding-bottom: 14px;
-  box-shadow: 0 4px 14px rgba(90,50,10,.12); text-decoration: none; color: #2b1d12;
-  transition: transform .15s;
-}
-.recipe-card:hover { transform: translateY(-3px); }
-.recipe-img { position: relative; height: 150px; display: grid; place-items: center; background: #f1d9bb; font-size: 3rem; }
-.recipe-img img { width: 100%; height: 100%; object-fit: cover; }
-.badge {
-  position: absolute; top: 10px; left: 10px; font-style: normal; font-size: .75rem;
-  background: rgba(255,255,255,.9); color: #2b1d12; padding: 3px 12px; border-radius: 999px;
-}
-.recipe-card h3 { margin: 12px 14px 4px; font-size: 1.05rem; }
-.recipe-card .meta { margin: 0 14px; font-size: .85rem; color: #555; text-transform: capitalize; }
-.recipe-card .meta b { color: #e08a00; }
-.recipe-card small { display: block; margin: 4px 14px 0; color: #777; }
-
-/* Ingredient cards */
-.ing-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
-.ing-card {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  padding: 16px 6px; background: #fff; border: 2px solid #f1e3d0; border-radius: 12px;
-  cursor: pointer; color: #2b1d12; font-size: .85rem; text-align: center;
-}
-.ing-card strong { font-weight: 500; }
-.ing-card:hover { border-color: #e9b987; }
-.ing-card.active { border-color: #d9701c; background: #fbe6d0; }
-.ing-icon { font-size: 2.2rem; line-height: 1; }
-.ing-img { width: 56px; height: 56px; object-fit: contain; display: block; }
-
-/* Modal */
-.cat-overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(0,0,0,.5); }
-.cat-modal { width: min(360px, 90vw); display: flex; flex-direction: column; gap: 12px; background: #fff; padding: 24px; border-radius: 16px; }
-.cat-modal h2 { margin: 0; text-transform: capitalize; }
-.cat-modal .row { margin: 0; }
-.cat-modal input { min-width: 0; }
-
-@media (max-width: 900px) {
-  .recipe-grid { grid-template-columns: repeat(2, 1fr); }
-  .ing-grid { grid-template-columns: repeat(3, 1fr); }
-}
-@media (max-width: 520px) {
-  .cat-hero { padding: 40px 20px; }
-  .cat-hero h1 { font-size: 2rem; }
-}
-`;
