@@ -66,7 +66,7 @@ function RecipeCard({ r }) {
             </div>
             <h3>{r.title}</h3>
             <p className="meta">
-                <b>★ {r.rating ?? r.average_rating ?? r.avg_rating ?? "4.8"}</b> · {r.prep_time_minutes ?? "-"}m
+                <b>★ {r.rating ?? r.average_rating ?? r.avg_rating ?? "0.0"}</b> · {r.prep_time_minutes ?? "-"}m
                 {r.spice_level ? ` · ${r.spice_level}` : ""}
             </p>
             {author && <small>By {author}</small>}
